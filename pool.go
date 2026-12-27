@@ -299,7 +299,7 @@ func (p *Pool) Send(e *Email, timeout time.Duration) (err error) {
 		return
 	}
 
-	from, err := emailOnly(e.From)
+	from, err := e.parseSender()
 	if err != nil {
 		return
 	}
