@@ -299,7 +299,11 @@ func (p *Pool) Send(e *Email, timeout time.Duration) (err error) {
 		return
 	}
 
-	from, err := e.parseSender()
+	// Keep validating the From header even when the envelope sender differs.
+	from, err := emailOnly(e.From)
+	if err == nil && e.Sender != "" {
+		from, err = e.parseSender()
+	}
 	if err != nil {
 		return
 	}

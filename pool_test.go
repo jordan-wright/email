@@ -19,7 +19,7 @@ func (c *smtpTestConn) Read(p []byte) (int, error)  { return c.replies.Read(p) }
 func (c *smtpTestConn) Write(p []byte) (int, error) { return c.sent.Write(p) }
 func (c *smtpTestConn) Close() error                { return nil }
 
-func TestPoolSendEnvelopeSender(t *testing.T) {
+func poolWithTestClient(t *testing.T) (*Pool, *smtpTestConn) {
 	p, err := NewPool("localhost:25", 1, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -31,8 +31,26 @@ func TestPoolSendEnvelopeSender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
 	p.clients <- &client{Client: c}
+	return p, conn
+}
+
+func TestPoolRejectsInvalidFromWithSender(t *testing.T) {
+	for _, from := range []string{"", "invalid address"} {
+		p, conn := poolWithTestClient(t)
+		e := NewEmail()
+		e.From = from
+		e.Sender = "bounce@example.com"
+		e.To = []string{"reader@example.com"}
+		e.Text = []byte("hello")
+		if err := p.Send(e, time.Second); err == nil || strings.Contains(conn.sent.String(), "MAIL FROM:") {
+			t.Errorf("expected rejection before MAIL FROM for %q, got %v and %q", from, err, conn.sent.String())
+		}
+	}
+}
+
+func TestPoolSendEnvelopeSender(t *testing.T) {
+	p, conn := poolWithTestClient(t)
 
 	e := NewEmail()
 	e.From = "Author <author@example.com>"
